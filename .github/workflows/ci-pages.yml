@@ -21,37 +21,41 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version-file: .node-version
-          cache: npm
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Classify changes
+        id: impact
+        uses: ./.github/actions/classify-impact
 
-      - name: Check formatting
-        run: npm run format:check
+      - name: Set up verification
+        uses: ./.github/actions/setup-project
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Run unit and component tests
-        run: npm test
-
-      - name: Build the Pages artifact
-        run: npm run build
+      - name: Verify and build the Pages artifact
+        run: ./.codex/verify
         env:
           GITHUB_SHA: ${{ github.sha }}
 
+      - name: Report advisories across all npm dependencies
+        continue-on-error: true
+        run: ./.codex/audit-all-dependencies
+
       - name: Install Chromium
+        if: github.event_name == 'push' || steps.impact.outputs.playwright == 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Test the built artifact with Playwright and Axe
+        if: github.event_name == 'push' || steps.impact.outputs.playwright == 'true'
         run: npm run test:e2e
+
+      - name: Upload browser diagnostics
+        if: failure() && hashFiles('output/playwright/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright
+          path: output/playwright/
+          retention-days: 7
 
       - name: Upload the tested Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

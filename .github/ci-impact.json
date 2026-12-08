@@ -1,0 +1,22 @@
+{
+  "documentation": ["README.md", "docs/"],
+  "rules": [
+    {
+      "paths": [
+        "src/",
+        "public/",
+        "index.html",
+        "e2e/",
+        "playwright.config.ts",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "tsconfig.json",
+        "tsconfig.app.json",
+        "tsconfig.node.json",
+        "eslint.config.js",
+        ".node-version"
+      ],
+      "checks": ["playwright"]
+    }
+  ]
+}

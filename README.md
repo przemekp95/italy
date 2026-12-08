@@ -134,7 +134,7 @@ Tests prove behavior and regression coverage. The commit sequence is the evidenc
 
 ## Local development
 
-Requirements: Node version from `.node-version` and npm.
+Requirements: Node version from `.node-version`, npm, Python 3 and `actionlint` 1.7.11.
 
 ```bash
 npm ci
@@ -145,11 +145,7 @@ npm run dev
 Verification:
 
 ```bash
-npm run format:check
-npm run lint
-npm run typecheck
-npm test
-npm run build
+./.codex/verify
 npm run test:e2e
 ```
 
@@ -157,7 +153,11 @@ npm run test:e2e
 
 ## CI and GitHub Pages
 
-The GitHub Actions workflow runs formatting, linting, type checking, unit/component tests, builds once, and executes Playwright/Axe against that exact `dist`. On a successful `main` push it uploads the same directory as the Pages artifact. The deployment job never rebuilds.
+The required `verify` check runs `./.codex/verify` on every PR and on `main`. The gate covers workflow linting, ADR format, runtime dependency advisories, formatting, linting, types, unit and component tests, and a single build. CI also reports advisories for the full npm tree in a separate advisory step while the existing development dependency findings are addressed.
+
+The [change rules](.github/ci-impact.json) select Playwright and Axe for application, test and build changes on PRs. Workflow changes, lockfile changes and unknown paths use the full browser suite. Explicitly matched documentation-only PRs run the required gate without browser tests. Every push to `main` tests the exact `dist` with Playwright and Axe before uploading that same directory as the Pages artifact. The deployment job uses the verified artifact.
+
+The PR timing workflow measures from PR creation through successful completion of the `main` workflow, including Pages deployment. Its target is at most 10 minutes.
 
 The workflow uses:
 
