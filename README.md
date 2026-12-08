@@ -8,6 +8,33 @@ The interface is available in Italian and English. All calculations run locally 
 
 > **Estimate, not a payslip.** The per-period figure is annual estimated net divided by the selected number of pay periods. It does not simulate payroll calendars, monthly rounding, advances, balances or year-end adjustments.
 
+## My contribution
+
+I built and published the calculator, documented the inputs and legal
+assumptions, and made every step from gross to estimated net visible in the
+result. I implemented the calculation core, the bilingual UI, and the release
+workflow.
+
+## Engineering decisions
+
+- **Make money arithmetic exact.** The [Money value object](src/domain/money.ts)
+  uses integer euro cents and explicit half-up rounding. Tests check that
+  contributions, taxes, and benefits reconcile exactly with the gross amount.
+- **Isolate policy from interface.** The [2026 policy](src/domain/policies/italy-2026.ts)
+  owns the tax and contribution rules. The calculator can test thresholds
+  without rendering the UI. The
+  [reference cases](docs/manual-reference-cases.md) make the results auditable.
+- **Keep salary input in the browser.** A static build covers the calculation
+  and localized interface. The workflow tests the built site with Playwright
+  and Axe and publishes the same build to GitHub Pages.
+
+## Release evidence
+
+The [verified Pages run](https://github.com/przemekp95/italy/actions/runs/31974739505)
+passed the checks and deployed revision `7043b7a`. The JavaScript bundle served
+by the [public demo](https://przemekp95.github.io/italy/) contained the matching
+build marker when that release was checked.
+
 ## Supported scenario
 
 The policy is intentionally narrow and versioned as `it-milano-employee-2026-v1`:
