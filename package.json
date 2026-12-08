@@ -18,7 +18,7 @@
     "test:unit": "vitest run src/domain",
     "test:components": "vitest run src/features",
     "test:e2e": "playwright test",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
+    "verify": "./.codex/verify"
   },
   "dependencies": {
     "react": "19.2.8",
