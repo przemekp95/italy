@@ -30,10 +30,10 @@ workflow.
 
 ## Release evidence
 
-The [verified Pages run](https://github.com/przemekp95/italy/actions/runs/31974739505)
-passed the checks and deployed revision `7043b7a`. The JavaScript bundle served
-by the [public demo](https://przemekp95.github.io/italy/) contained the matching
-build marker when that release was checked.
+The [December 8 Pages run](https://github.com/przemekp95/italy/actions/runs/48043728545)
+passed CI and deployed revision `b98bbb78`. The [public calculator](https://przemekp95.github.io/italy/)
+displayed the matching build marker in desktop and mobile smoke checks. See the
+[verification record](docs/verification.md) for the artifact and runtime evidence.
 
 ## Supported scenario
 

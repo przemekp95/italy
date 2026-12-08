@@ -1,6 +1,6 @@
 # Verification evidence
 
-This file separates evidence layers that must not be conflated.
+This record covers the Pages release verified on 2026-12-08.
 
 ## Local source and tests
 
@@ -15,19 +15,19 @@ This file separates evidence layers that must not be conflated.
 
 ## CI
 
-To be filled with the final GitHub Actions run URL and `head_sha` after push/PR/merge. A green PR-head run does not prove the final `main` SHA.
+[GitHub Actions run 48043728545](https://github.com/przemekp95/italy/actions/runs/48043728545) passed its `verify` job on `main` for commit `b98bbb78a268737ff86bea38eaf9a89e46e45c73`.
 
 ## Artifact
 
-To be filled with the Pages artifact and workflow-run identity. The workflow uploads the already-tested `dist`; deployment does not rebuild it.
+The same run uploaded [`github-pages` artifact 16160228056](https://api.github.com/repos/przemekp95/italy/actions/artifacts/16160228056) after Playwright and Axe checks ran against `dist`. The deploy job used that artifact directly.
 
 ## Deployment
 
-To be filled with the GitHub Pages deployment/environment URL and deployed SHA after merge.
+[Deployment 8376037815](https://api.github.com/repos/przemekp95/italy/deployments/8376037815/statuses) succeeded in the `github-pages` environment for commit `b98bbb78a268737ff86bea38eaf9a89e46e45c73`.
 
 ## Public runtime
 
-To be filled after an unauthenticated desktop and 320 px smoke against `https://przemekp95.github.io/italy/`, including the visible build marker.
+An unauthenticated Chromium smoke test of the [public calculator](https://przemekp95.github.io/italy/) returned HTTP 200 at 1440 px and 320 px. At both widths the page displayed build marker `b98bbb78`, accepted a gross salary of €40,000 using the default 13 payments, showed estimated annual net pay of €27,960.25, and fit the viewport without horizontal scrolling.
 
 ## Human acceptance
 
