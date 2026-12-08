@@ -142,7 +142,13 @@ npx playwright install chromium
 npm run dev
 ```
 
-Verification:
+Local check presets:
+
+- `npm run check:quick` runs formatting, lint, type checking and all Vitest tests.
+- `npm run check:changed` adds a build and Playwright/Axe when the change classifier selects browser tests. Compare against `origin/main` by default, or pass `-- --base <ref>`. Run `./.codex/check plan` to preview the commands.
+- `./.codex/check browser` builds the site once and runs Playwright/Axe against that build.
+
+Full verification:
 
 ```bash
 ./.codex/verify
