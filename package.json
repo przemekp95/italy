@@ -18,6 +18,8 @@
     "test:unit": "vitest run src/domain",
     "test:components": "vitest run src/features",
     "test:e2e": "playwright test",
+    "check:quick": "./.codex/check quick",
+    "check:changed": "./.codex/check changed",
     "verify": "./.codex/verify"
   },
   "dependencies": {
