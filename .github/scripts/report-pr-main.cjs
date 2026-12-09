@@ -68,10 +68,10 @@ module.exports = async function reportPrMain({ github, context, core }) {
   const untilMerge = (mergedAt - startedAt) / 1000;
   const afterMerge = (finishedAt - mergedAt) / 1000;
   const total = untilMerge + afterMerge;
-  const result = total <= targetSeconds ? 'Within goal' : 'Over goal';
-  if (total > targetSeconds) {
+  const result = total < targetSeconds ? 'Within goal' : 'Over goal';
+  if (total >= targetSeconds) {
     core.warning(
-      `PR #${pull.number} took ${duration(total)} to reach green, above the 10-minute goal.`,
+      `PR #${pull.number} took ${duration(total)} to reach green, outside the under-10-minute goal.`,
     );
   }
 
@@ -86,7 +86,7 @@ module.exports = async function reportPrMain({ github, context, core }) {
         `| Merge → green | ${duration(afterMerge)} |`,
         `| Total | ${duration(total)} |`,
         '',
-        `**${result}** · Goal: 10m 00s · CI attempt: ${run.run_attempt}`,
+        `**${result}** · Goal: < 10m 00s · CI attempt: ${run.run_attempt}`,
       ].join('\n'),
     )
     .write();
