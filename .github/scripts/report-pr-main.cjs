@@ -4,7 +4,61 @@ function duration(seconds) {
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 }
 
-module.exports = async function reportPrMain({ github, context, core }) {
+async function firstIntegrationPull(
+  github,
+  coordinates,
+  release,
+  branch,
+  repository,
+) {
+  if (release.head.repo?.full_name.toLowerCase() !== repository)
+    return undefined;
+
+  const commits = await github.paginate(
+    'GET /repos/{owner}/{repo}/pulls/{pull_number}/commits',
+    {
+      ...coordinates,
+      pull_number: release.number,
+    },
+  );
+  // This endpoint can truncate releases of 250 commits or more.
+  if (commits.length >= 250 || commits.at(-1)?.sha !== release.head.sha)
+    return undefined;
+
+  let first;
+  for (const { sha } of commits) {
+    const linked = await github.paginate(
+      'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
+      {
+        ...coordinates,
+        commit_sha: sha,
+      },
+    );
+    for (const pull of linked) {
+      const openedAt = Date.parse(pull.created_at);
+      const integratedAt = Date.parse(pull.merged_at);
+      if (
+        pull.base.ref === branch &&
+        pull.base.repo.full_name.toLowerCase() === repository &&
+        pull.merge_commit_sha === sha &&
+        openedAt <= integratedAt &&
+        integratedAt <= Date.parse(release.merged_at) &&
+        (!first || openedAt < Date.parse(first.created_at))
+      ) {
+        first = pull;
+      }
+    }
+  }
+  return first;
+}
+
+module.exports = async function reportPrMain({
+  github,
+  context,
+  core,
+  productionJobs = [],
+  integrationBranch = 'dev',
+}) {
   const run = context.payload.workflow_run;
   const { owner, repo } = context.repo;
   const repository = `${owner}/${repo}`.toLowerCase();
@@ -33,28 +87,76 @@ module.exports = async function reportPrMain({ github, context, core }) {
   }
 
   const [pull] = matches;
-  if (run.conclusion !== 'success') {
+  if (run.conclusion !== 'success' && !productionJobs.length) {
     const message = `PR #${pull.number} has not reached green (${run.conclusion}).`;
     core.warning(message);
     await core.summary.addRaw(message).write();
     return;
   }
 
-  const jobs = await github.paginate(
-    'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
-    {
-      owner,
-      repo,
-      run_id: run.id,
-      attempt_number: run.run_attempt,
-    },
-  );
-  const completed = jobs
-    .filter((job) => job.conclusion !== 'skipped' && job.completed_at)
-    .map((job) => Date.parse(job.completed_at));
-  const finishedAt = Math.max(...completed);
-  const startedAt = Date.parse(pull.created_at);
+  let origin = pull;
+  const usesIntegrationBranch = pull.head?.ref === integrationBranch;
+  if (usesIntegrationBranch) {
+    origin = await firstIntegrationPull(
+      github,
+      { owner, repo },
+      pull,
+      integrationBranch,
+      repository,
+    );
+    if (!origin) {
+      const message = `PR #${pull.number}: First ${integrationBranch} PR unconfirmed. Delivery time is incomplete.`;
+      core.warning(message);
+      await core.summary.addRaw(message).write();
+      return;
+    }
+  }
+
+  // Failed-job retries do not rerun successful prerequisites.
+  const jobs = [];
+  const seenNames = new Set();
+  for (let attempt = run.run_attempt; attempt >= 1; attempt -= 1) {
+    const attemptJobs = await github.paginate(
+      'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
+      {
+        owner,
+        repo,
+        run_id: run.id,
+        attempt_number: attempt,
+      },
+    );
+    jobs.push(...attemptJobs.filter((job) => !seenNames.has(job.name)));
+    for (const job of attemptJobs) seenNames.add(job.name);
+  }
+  const active = jobs.filter((job) => job.conclusion !== 'skipped');
+  const ci = active.filter((job) => !productionJobs.includes(job.name));
+  const production = active.filter((job) => productionJobs.includes(job.name));
+  const completeAt = (checks) =>
+    checks.length && checks.every((job) => job.conclusion === 'success')
+      ? Math.max(...checks.map((job) => Date.parse(job.completed_at)))
+      : NaN;
+  const ciAt = completeAt(ci);
+  const productionAt = completeAt(production);
+  const finishedAt = productionJobs.length
+    ? Math.max(ciAt, productionAt)
+    : ciAt;
+  const startedAt = Date.parse(origin.created_at);
   const mergedAt = Date.parse(pull.merged_at);
+  if (
+    productionJobs.length &&
+    (run.conclusion !== 'success' || !Number.isFinite(finishedAt))
+  ) {
+    const ciResult =
+      Number.isFinite(ciAt) && ciAt >= mergedAt && mergedAt >= startedAt
+        ? duration((ciAt - startedAt) / 1000)
+        : 'not green';
+    const message = `PR #${pull.number}: Production unavailable or unverified (${run.conclusion}).`;
+    core.warning(message);
+    await core.summary
+      .addRaw(`${message}\n\nCI before production: ${ciResult}.`)
+      .write();
+    return;
+  }
   if (
     !(startedAt <= mergedAt && mergedAt <= finishedAt) ||
     !Number.isFinite(finishedAt)
@@ -71,7 +173,7 @@ module.exports = async function reportPrMain({ github, context, core }) {
   const result = total < targetSeconds ? 'Within goal' : 'Over goal';
   if (total >= targetSeconds) {
     core.warning(
-      `PR #${pull.number} took ${duration(total)} to reach green, outside the under-10-minute goal.`,
+      `PR #${pull.number} took ${duration(total)} to complete delivery. The goal is under 10 minutes.`,
     );
   }
 
@@ -80,13 +182,23 @@ module.exports = async function reportPrMain({ github, context, core }) {
       [
         `## PR #${pull.number} to green on \`${run.head_branch}\``,
         '',
+        usesIntegrationBranch
+          ? `First ${integrationBranch} PR #${origin.number} · Release PR #${pull.number}`
+          : `Starting PR #${pull.number}`,
+        '',
         '| Phase | Duration |',
         '| --- | ---: |',
         `| PR opened → merge | ${duration(untilMerge)} |`,
-        `| Merge → green | ${duration(afterMerge)} |`,
+        ...(productionJobs.length
+          ? [
+              `| PR opened → CI before production | ${duration((ciAt - startedAt) / 1000)} |`,
+              `| PR opened → Verified production | ${duration((productionAt - startedAt) / 1000)} |`,
+              `| Merge → verified delivery | ${duration(afterMerge)} |`,
+            ]
+          : [`| Merge → green | ${duration(afterMerge)} |`]),
         `| Total | ${duration(total)} |`,
         '',
-        `**${result}** · Goal: < 10m 00s · CI attempt: ${run.run_attempt}`,
+        `**${result}** · Goal: under 10m 00s · CI attempt: ${run.run_attempt}`,
       ].join('\n'),
     )
     .write();
