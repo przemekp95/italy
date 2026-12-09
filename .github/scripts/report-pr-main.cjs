@@ -112,15 +112,22 @@ module.exports = async function reportPrMain({
     }
   }
 
-  const jobs = await github.paginate(
-    'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
-    {
-      owner,
-      repo,
-      run_id: run.id,
-      attempt_number: run.run_attempt,
-    },
-  );
+  // Failed-job retries do not rerun successful prerequisites.
+  const jobs = [];
+  const seenNames = new Set();
+  for (let attempt = run.run_attempt; attempt >= 1; attempt -= 1) {
+    const attemptJobs = await github.paginate(
+      'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}/jobs',
+      {
+        owner,
+        repo,
+        run_id: run.id,
+        attempt_number: attempt,
+      },
+    );
+    jobs.push(...attemptJobs.filter((job) => !seenNames.has(job.name)));
+    for (const job of attemptJobs) seenNames.add(job.name);
+  }
   const active = jobs.filter((job) => job.conclusion !== 'skipped');
   const ci = active.filter((job) => !productionJobs.includes(job.name));
   const production = active.filter((job) => productionJobs.includes(job.name));

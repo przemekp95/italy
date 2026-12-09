@@ -13,25 +13,26 @@ const pull = {
   base: { ref: 'main', repo: { full_name: 'example/italy' } },
 };
 
-async function execute(deployResult) {
+async function execute(deployResult, deployRerun = false) {
   const summaries = [];
   const warnings = [];
   const github = {
-    async paginate(path) {
+    async paginate(path, input) {
       if (path.endsWith('/pulls')) return [pull];
       assert.match(path, /\/jobs$/);
-      return [
-        {
-          name: 'verify',
-          conclusion: 'success',
-          completed_at: '2026-12-09T10:06:00Z',
-        },
-        {
-          name: 'deploy-pages',
-          conclusion: deployResult,
-          completed_at: '2026-12-09T10:07:00Z',
-        },
-      ];
+      const verify = {
+        name: 'verify',
+        conclusion: 'success',
+        completed_at: '2026-12-09T10:06:00Z',
+      };
+      const deploy = {
+        name: 'deploy-pages',
+        conclusion: deployResult,
+        completed_at: '2026-12-09T10:07:00Z',
+      };
+      if (!deployRerun) return [verify, deploy];
+      if (input.attempt_number === 2) return [deploy];
+      return [verify, { ...deploy, conclusion: 'failure' }];
     },
   };
   await report({
@@ -41,7 +42,7 @@ async function execute(deployResult) {
       payload: {
         workflow_run: {
           id: 1,
-          run_attempt: 1,
+          run_attempt: deployRerun ? 2 : 1,
           head_sha: sha,
           head_branch: 'main',
           conclusion: deployResult,
@@ -75,4 +76,11 @@ test('retains the green CI time when Pages verification fails', async () => {
   assert.match(summary, /Production unavailable or unverified/);
   assert.match(summary, /CI before production: 6m 00s/);
   assert.equal(warnings.length, 1);
+});
+
+test('keeps the successful CI from an earlier attempt after retrying only Pages', async () => {
+  const { summary, warnings } = await execute('success', true);
+  assert.match(summary, /CI before production.*6m 00s/);
+  assert.match(summary, /Verified production.*7m 00s/);
+  assert.deepEqual(warnings, []);
 });
