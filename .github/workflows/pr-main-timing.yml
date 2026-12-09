@@ -22,4 +22,4 @@ jobs:
         with:
           script: |
             const report = require('./.github/scripts/report-pr-main.cjs');
-            await report({ github, context, core });
+            await report({ github, context, core, productionJobs: ['deploy-pages'] });
