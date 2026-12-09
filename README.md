@@ -161,9 +161,9 @@ npm run test:e2e
 
 The required `verify` check runs `./.codex/verify` on every PR and on `main`. The gate covers workflow linting, ADR format, runtime dependency advisories, formatting, linting, types, unit and component tests, and a single build. CI also reports advisories for the full npm tree in a separate advisory step while the existing development dependency findings are addressed.
 
-The [change rules](.github/ci-impact.json) select Playwright and Axe for application, test and build changes on PRs. Workflow changes, lockfile changes and unknown paths use the full browser suite. Explicitly matched documentation-only PRs run the required gate without browser tests. Every push to `main` tests the exact `dist` with Playwright and Axe before uploading that same directory as the Pages artifact. The deployment job uses the verified artifact.
+The [change rules](.github/ci-impact.json) select Playwright and Axe for application, test and build changes on PRs. Workflow changes, lockfile changes and unknown paths use the full browser suite. Explicitly matched documentation-only PRs run the required gate without browser tests. Every push to `main` tests the exact `dist` with Playwright and Axe before uploading that same directory as the Pages artifact. The deployment job publishes the verified artifact and checks that the public URL serves the exact build revision.
 
-The PR timing workflow measures from PR creation through successful completion of the `main` workflow, including Pages deployment. Its target is at most 10 minutes.
+Enable **Squash and merge when ready** on a PR once it is ready to merge. GitHub waits for the required `verify` check, then merges automatically. The PR timing workflow measures from PR creation through the successful public Pages smoke test on `main`. Its target is under 10 minutes.
 
 The workflow uses:
 
