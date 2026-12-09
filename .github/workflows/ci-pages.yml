@@ -41,13 +41,17 @@ jobs:
         continue-on-error: true
         run: ./.codex/audit-all-dependencies
 
-      - name: Install Chromium
+      - name: Set up Chrome and Playwright diagnostics
         if: github.event_name == 'push' || steps.impact.outputs.playwright == 'true'
-        run: npx playwright install --with-deps chromium
+        run: |
+          google-chrome --version
+          npx playwright install ffmpeg
 
       - name: Test the built artifact with Playwright and Axe
         if: github.event_name == 'push' || steps.impact.outputs.playwright == 'true'
         run: npm run test:e2e
+        env:
+          PLAYWRIGHT_USE_CHROME: '1'
 
       - name: Upload browser diagnostics
         if: failure() && hashFiles('output/playwright/**') != ''
