@@ -163,6 +163,8 @@ The required `verify` check runs `./.codex/verify` on every PR and on `main`. Th
 
 The [change rules](.github/ci-impact.json) select Playwright and Axe for application, test and build changes on PRs. Workflow changes, lockfile changes and unknown paths use the full browser suite. Explicitly matched documentation-only PRs run the required gate without browser tests. Every push to `main` tests the exact `dist` with Playwright and Axe before uploading that same directory as the Pages artifact. The deployment job publishes the verified artifact and checks that the public URL serves the exact build revision.
 
+CI uses the Chrome supplied by its Ubuntu runner and installs Playwright's FFmpeg for failure videos. Local browser tests use the Chromium version supplied by Playwright.
+
 Enable **Squash and merge when ready** on a PR once it is ready to merge. GitHub waits for the required `verify` check, then merges automatically. Italy opens PRs directly against `main`. The shared timing workflow starts at PR creation and reports green CI and the completed Pages deployment job separately. That job succeeds once the public smoke test confirms the exact merged SHA. The full delivery target is under 10 minutes.
 
 The workflow uses:
