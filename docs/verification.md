@@ -32,3 +32,12 @@ An unauthenticated Chromium smoke test of the [public calculator](https://przeme
 ## Human acceptance
 
 Automated checks do not prove recruiter/user acceptance. The 10–15 minute walkthrough is prepared, but human acceptance remains a separate external decision.
+
+## Zakres publikacji
+
+Pełna bramka CI pozostaje aktywna. Po udanym poprzednim pushu na main
+zmiany wyłącznie w README.md, docs/verification.md lub plikach raportowania
+wymienionych w `.github/scripts/delivery.py` pomijają publikację.
+Nieznana historia, błąd odczytu poprzedniego przebiegu, zmiana konfiguracji
+wdrożenia lub wejścia aplikacji zachowują standardowe wydanie.
+Przeniesienie pliku uwzględnia obie ścieżki.

@@ -136,6 +136,26 @@ module.exports = async function reportPrMain({
       ? Math.max(...checks.map((job) => Date.parse(job.completed_at)))
       : NaN;
   const ciAt = completeAt(ci);
+  if (
+    run.conclusion === 'success' &&
+    Number.isFinite(ciAt) &&
+    !production.length &&
+    jobs.some(
+      (job) => job.name === 'deploy-pages' && job.conclusion === 'skipped',
+    ) &&
+    ci.some(
+      (job) =>
+        job.name === 'verify' &&
+        job.steps?.some(
+          (step) =>
+            step.name === 'No release inputs changed' &&
+            step.conclusion === 'success',
+        ),
+    )
+  ) {
+    await core.summary.addRaw('No release inputs changed.').write();
+    return;
+  }
   const productionAt = completeAt(production);
   const finishedAt = productionJobs.length
     ? Math.max(ciAt, productionAt)
