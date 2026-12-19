@@ -13,7 +13,7 @@ const pull = {
   base: { ref: 'main', repo: { full_name: 'example/italy' } },
 };
 
-async function execute(deployResult, deployRerun = false) {
+async function execute(deployResult, deployRerun = false, skip = false) {
   const summaries = [];
   const warnings = [];
   const github = {
@@ -22,6 +22,9 @@ async function execute(deployResult, deployRerun = false) {
       assert.match(path, /\/jobs$/);
       const verify = {
         name: 'verify',
+        steps: skip
+          ? [{ name: 'No release inputs changed', conclusion: 'success' }]
+          : [],
         conclusion: 'success',
         completed_at: '2026-12-09T10:06:00Z',
       };
@@ -45,7 +48,7 @@ async function execute(deployResult, deployRerun = false) {
           run_attempt: deployRerun ? 2 : 1,
           head_sha: sha,
           head_branch: 'main',
-          conclusion: deployResult,
+          conclusion: deployResult === 'skipped' ? 'success' : deployResult,
         },
       },
     },
@@ -83,4 +86,11 @@ test('keeps the successful CI from an earlier attempt after retrying only Pages'
   assert.match(summary, /CI before production.*6m 00s/);
   assert.match(summary, /Verified production.*7m 00s/);
   assert.deepEqual(warnings, []);
+});
+
+test('only an explicitly skipped Pages job is exempt', async () => {
+  assert.equal((await execute('skipped')).warnings.length, 1);
+  const result = await execute('skipped', false, true);
+  assert.match(result.summary, /No release inputs changed/);
+  assert.equal(result.warnings.length, 0);
 });
